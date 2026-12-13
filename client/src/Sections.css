@@ -1,0 +1,84 @@
+.section-form .section-description-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 78px;
+  padding: 10px;
+  border: 1px solid #d4dfef;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
+.section-item {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.section-item-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.section-item-copy .section-description {
+  margin: 7px 0 0;
+  color: #526783;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.section-actions,
+.section-edit-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.section-edit {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.section-edit input,
+.section-edit textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #d4dfef;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.section-edit textarea {
+  grid-column: 1 / -1;
+  min-height: 78px;
+  resize: vertical;
+}
+
+.section-edit-actions {
+  grid-column: 1 / -1;
+}
+
+@media screen and (max-width: 760px) {
+  .section-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .section-form select,
+  .section-form button,
+  .section-form textarea {
+    grid-column: 1 / -1;
+  }
+
+  .section-item {
+    flex-wrap: wrap;
+  }
+
+  .section-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

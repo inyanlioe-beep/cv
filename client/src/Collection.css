@@ -1,0 +1,107 @@
+.cv-collection-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: -10px 0 22px;
+  padding: 14px 16px;
+  border: 1px solid #dbe5f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cv-collection-toolbar > button {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.cv-collection-toolbar > label {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  max-width: 420px;
+  color: #445d83;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cv-collection-toolbar select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d4dfef;
+  border-radius: 8px;
+  color: #172b4d;
+  background: #fff;
+  font: inherit;
+}
+
+.cv-collection-toolbar .cv-delete {
+  min-height: 40px;
+}
+
+.cv-collection-toolbar .cv-delete:disabled {
+  color: #78869a;
+  background: #eef2f8;
+  cursor: not-allowed;
+}
+
+.drop.dragging {
+  border-color: #2563eb;
+  background: #eef5ff;
+}
+
+.notice-action {
+  margin-left: 10px;
+  padding: 5px 10px;
+}
+
+.document-delete {
+  margin-left: auto;
+  padding: 6px 10px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.restore-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 8px;
+  background: #e7effc;
+  color: #172b4d;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.restore-label input {
+  max-width: 220px;
+  font: inherit;
+}
+
+@media screen and (max-width: 760px) {
+  .cv-collection-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    margin-top: -8px;
+    padding: 12px;
+  }
+
+  .cv-collection-toolbar > label {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+}
+
+@media print {
+  .cv-collection-toolbar {
+    display: none !important;
+  }
+}

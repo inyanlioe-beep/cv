@@ -1,0 +1,10 @@
+node_modules/
+client/node_modules/
+dist/
+client/dist/
+.env
+.env.*
+!.env.example
+cv-atelier.db
+cv-atelier.db-shm
+cv-atelier.db-wal

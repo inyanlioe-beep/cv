@@ -1,0 +1,31 @@
+{
+    "dependencies": {
+        "@tesseract.js-data/eng": "^1.0.0",
+        "@tesseract.js-data/ind": "^1.0.0",
+        "better-sqlite3": "^13.2.0",
+        "cors": "^2.8.6",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0",
+        "mammoth": "^1.13.1",
+        "multer": "^2.5.0",
+        "pdf-parse": "^2.4.5",
+        "tesseract.js": "^7.0.0"
+    },
+    "devDependencies": {
+        "@types/better-sqlite3": "^9.6.0",
+        "@types/cors": "^2.8.19",
+        "@types/express": "^5.0.6",
+        "@types/multer": "^2.3.0",
+        "@types/node": "^26.6.12",
+        "concurrently": "^10.1.0",
+        "tsx": "^4.23.15",
+        "typescript": "^7.0.2"
+    },
+    "scripts": {
+        "api": "npm run build:server && node dist/server.js",
+        "dev": "concurrently -k \"npm run api\" \"npm run client\"",
+        "build": "npm run build:server && npm --prefix client run build",
+        "client": "npm --prefix client run dev",
+        "build:server": "tsc"
+    }
+}
