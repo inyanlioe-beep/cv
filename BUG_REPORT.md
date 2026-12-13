@@ -1,16 +1,16 @@
 ﻿# Laporan Bug CV Atelier
 
-Pembaruan audit: 11 Desember 2026
+Rentang audit: 11–13 Desember 2026
 
 ## Ringkasan
 
-Enam temuan pada audit sebelumnya sudah ditinjau ulang. Semuanya ditangani; temuan OCR diuji ulang pada PDF hasil scan dan berhasil dibaca. API kini tetap ditujukan untuk penggunaan lokal di komputer yang sama. Audit ulang 12 Desember menemukan dan memperbaiki empat cacat tambahan pada parser lokal (lihat bagian pembaruan di bawah). Audit 13 Desember menemukan sembilan cacat baru (satu kritis: frontend gagal build) — seluruhnya sudah diperbaiki dan diverifikasi pada hari yang sama.
+Dokumen ini mencatat temuan dan perbaikan dari audit 11–13 Desember 2026. Uraian temuan menjelaskan kondisi saat masing-masing ditemukan; bagian perbaikan dan validasi mencatat keadaan setelahnya. Hasil validasi adalah catatan pada tanggal yang disebutkan dan tidak dijalankan ulang saat dokumentasi ini diperbarui. Enam temuan pada audit awal sudah ditangani, termasuk OCR PDF hasil scan. Audit 12 Desember menemukan dan memperbaiki empat cacat parser lokal. Audit 13 Desember menemukan sembilan cacat tambahan, termasuk satu yang menghalangi build frontend; semuanya dicatat sudah diperbaiki dan diverifikasi pada hari itu.
 
 ## Temuan dan status
 
-### 1. [Tinggi] Data hasil impor hilang saat halaman dimuat ulang — dimitigasi
+### 1. [Tinggi] Data hasil impor hilang saat halaman dimuat ulang — mitigasi awal, kemudian diselesaikan oleh temuan #19
 
-Profil hasil ekstraksi memang belum tersimpan sampai pengguna menekan **Simpan perubahan**. Aplikasi sekarang menampilkan konfirmasi browser saat pengguna meninggalkan halaman dengan perubahan belum disimpan. Pesan setelah impor juga meminta pengguna memeriksa lalu menyimpan data. Konfirmasi ini mencegah kehilangan tanpa sengaja; pengguna tetap dapat memilih untuk membuang perubahan.
+Pada audit awal, profil hasil ekstraksi belum ditulis ke database sampai pengguna menekan **Simpan perubahan**, sementara section hasil ekstraksi sudah disimpan. Peringatan browser sebelum meninggalkan halaman menjadi mitigasi awal. Perbaikan 13 Desember pada temuan #19 kemudian menyimpan profil dan section dari dokumen baru dalam transaksi yang sama. Saat ini, perubahan manual setelah impor tetap perlu disimpan; impor ulang dokumen yang sama tidak menimpa profil yang sudah diedit.
 
 ### 2. [Tinggi] API dapat diakses dari jaringan dan origin sembarang — ditangani untuk penggunaan lokal
 
@@ -48,7 +48,7 @@ API sekarang menyajikan `client/dist` jika folder build tersedia. README menjela
 
 ## Batasan
 
-Profil hasil impor masih harus disimpan secara eksplisit; konfirmasi sebelum meninggalkan halaman mencegah kehilangan tanpa sengaja. Pembatasan API saat ini ditujukan untuk aplikasi lokal dan bukan pengganti autentikasi bila server dibuka ke jaringan.
+Perubahan manual pada profil tetap harus disimpan dengan **Simpan perubahan**. Profil dan section dari impor dokumen baru disimpan bersama oleh server; impor duplikat tidak menimpa profil yang sudah diedit. API hanya mendengarkan di `127.0.0.1`; jika nanti dibuka ke LAN atau internet, pembatasan origin tidak menggantikan autentikasi.
 
 
 ## Pembaruan 12 Desember 2026: audit ulang ekstraksi lokal
@@ -94,7 +94,7 @@ Editor template kini menyediakan empat gaya siap pakai yang dipilih dari panel p
 | Minimal Mono | Satu kolom, tipografi bersih tanpa blok warna |
 | Creative Bold | Blok warna besar, kontras tinggi, sidebar berbingkai |
 
-Warna aksen dan ukuran teks berlaku untuk semua template. Pilihan template, warna aksen, dan ukuran teks disimpan di `localStorage` sehingga tetap sama setelah halaman dimuat ulang. Setiap template dicetak tepat satu halaman A4 untuk isi yang wajar, dan tata letak layar menyusut menjadi satu kolom pada lebar di bawah 760 px.
+Warna aksen dan ukuran teks berlaku untuk semua template. Pilihan template, warna aksen, dan ukuran teks disimpan di `localStorage` sehingga tetap sama setelah halaman dimuat ulang. Hasil cetak memakai kertas A4; isi yang wajar dapat muat satu halaman, sedangkan CV panjang dapat berlanjut ke halaman berikutnya. Tata letak layar menyusut menjadi satu kolom pada lebar di bawah 760 px.
 
 ### 13. [Sedang] Sidebar dan header template hilang saat cetak — diperbaiki
 
@@ -134,20 +134,20 @@ Pengujian dilakukan dengan menjalankan API (`node dist/server.js` pada `127.0.0.
 
 ### 15. [Kritis] Frontend tidak dapat dibangun/dijalankan — `const empty` dideklarasikan dua kali — diperbaiki (13 Des)
 
-`client/src/App.tsx` mendeklarasikan `const empty: Profile` dua kali pada cakupan modul: [baris 20](./client/src/App.tsx#L20) dan [baris 47](./client/src/App.tsx#L47). Akibatnya:
+Pada versi yang diaudit saat itu, `client/src/App.tsx` mendeklarasikan `const empty: Profile` dua kali pada cakupan modul. Akibatnya:
 
 - `npm run build` pada client gagal: `src/App.tsx(20,7): error TS2451: Cannot redeclare block-scoped variable 'empty'.`
 - Vite/esbuild (dev maupun build) gagal mentransformasi modul: `X [ERROR] The symbol "empty" has already been declared`.
 
-Dampak: seluruh aplikasi frontend rusak — halaman putih di dev, dan `npm run build`/`npm run api` hanya menyajikan `client/dist` lama (basi). Ini regresi terhadap catatan "build berhasil" pada pembaruan 12 Desember. Perbaikan: hapus salah satu deklarasi (kemungkinan besar salinan di baris 47).
+Dampak: seluruh aplikasi frontend rusak — halaman putih di dev, dan `npm run build`/`npm run api` hanya menyajikan `client/dist` lama (basi). Ini regresi terhadap catatan "build berhasil" pada pembaruan 12 Desember. Perbaikan: hapus deklarasi duplikat.
 
 ### 16. [Tinggi] Tombol "Urungkan" setelah hapus dokumen selalu gagal — diperbaiki (13 Des)
 
-`restoreDocument` di [App.tsx:337](./client/src/App.tsx#L337) mengirim `POST /api/documents` dengan body JSON `{ cvId, name, size }` dan **tanpa file**. Endpoint impor mewajibkan file, sehingga server membalas `400 {"error":"File wajib diunggah."}`. Karena `!response.ok` melempar lebih dulu, pesan yang dimaksudkan ("Dokumen dikembalikan tanpa teks hasil ekstraksi…") tidak pernah tercapai; tombol Urungkan tidak pernah berfungsi. Verifikasi: status 400. Perbaikan: hilangkan aksi Urungkan (file asli memang tidak disimpan) atau arahkan ke unggah ulang file.
+`restoreDocument` di [App.tsx](./client/src/App.tsx) mengirim `POST /api/documents` dengan body JSON `{ cvId, name, size }` dan **tanpa file**. Endpoint impor mewajibkan file, sehingga server membalas `400 {"error":"File wajib diunggah."}`. Karena `!response.ok` melempar lebih dulu, pesan yang dimaksudkan ("Dokumen dikembalikan tanpa teks hasil ekstraksi…") tidak pernah tercapai; tombol Urungkan tidak pernah berfungsi. Verifikasi: status 400. Perbaikan: aksi Urungkan dihapus karena file asli memang tidak disimpan; pengguna diarahkan untuk mengunggah ulang file.
 
 ### 17. [Tinggi] `POST /api/cvs` tidak memvalidasi label — diperbaiki (13 Des)
 
-`PUT /api/cvs/:id` ([server.ts:400](./server.ts#L400)) sudah menegakkan label wajib, ≤100 karakter, dan unik (case-insensitive → 409). Namun `POST /api/cvs` ([server.ts:393](./server.ts#L393)) tidak melakukan validasi apa pun:
+`PUT /api/cvs/:id` ([server.ts](./server.ts)) sudah menegakkan label wajib, ≤100 karakter, dan unik (case-insensitive → 409). Namun, pada versi yang diaudit, `POST /api/cvs` tidak melakukan validasi yang sama:
 
 - Label kosong → memakai fallback `CV Baru N` (masih oke), tetapi **label non-string** (mis. angka) juga lolos ke fallback.
 - **Label sangat panjang** lolos: `label` 300 karakter → `201` dengan label utuh 300 karakter (melebihi `maxCvLabelLength = 100`).
@@ -157,27 +157,27 @@ Dampak: daftar pemilih CV dapat berisi label duplikat dan label yang sangat panj
 
 ### 18. [Sedang] Auto-label dari nama profil melewati batas panjang & keunikan — diperbaiki (13 Des)
 
-`PUT /api/profile` ([server.ts:464](./server.ts#L464)) menulis `label = profile.name.trim()` (saat label lama `CV Utama`/`CV Baru %`) **tanpa batas panjang dan tanpa cek duplikat**. Verifikasi: nama 200 karakter → label CV ikut 200 karakter; setelah itu `PUT /api/cvs/:id` untuk mengganti nama **ditolak 400** ("maksimal 100 karakter"), sehingga CV terjebak dengan label yang tidak bisa diperbaiki lewat jalur rename resmi. Perbaikan: potong ke `maxCvLabelLength` dan gunakan `getUniqueCvLabel` di jalur ini.
+`PUT /api/profile` ([server.ts](./server.ts)) menulis label dari nama profil (saat label lama `CV Utama`/`CV Baru %`) **tanpa batas panjang dan tanpa cek duplikat**. Verifikasi pada versi yang diaudit: nama 200 karakter membuat label CV ikut 200 karakter; setelah itu `PUT /api/cvs/:id` untuk mengganti nama ditolak 400 ("maksimal 100 karakter"). Perbaikan: batasi ke `maxCvLabelLength` dan gunakan `getUniqueCvLabel` di jalur ini.
 
 ### 19. [Sedang] Import menyimpan section tetapi tidak menyimpan profil ke basis data — diperbaiki (13 Des)
 
-`POST /api/documents` ([server.ts:560](./server.ts#L560)) menyisipkan hasil section ke tabel `sections` (terverifikasi: setelah impor, jumlah section di DB bertambah), tetapi hasil `profile` hanya dikembalikan di respons dan **tidak ditulis ke tabel `cvs`** (terverifikasi: `profile.name` di DB tetap nilai lama). Karena klien memanggil `load()` (mengambil profil dari DB) lalu menimpa dengan `setProfile(result.profile)` + `setDirty(true)`, jika pengguna meninggalkan halaman tanpa menekan **Simpan**, CV berakhir dengan section hasil impor tetapi profil lama/kosong — impor setengah jalan. Selain itu, mengimpor dokumen kedua ke CV yang sudah punya section akan mencampur section lama dan baru (unik-index hanya mencegah duplikat identik). Perbaikan: simpan profil hasil ekstraksi ke `cvs` dalam transaksi yang sama (atau jangan tulis section sampai profil disimpan).
+`POST /api/documents` ([server.ts](./server.ts)) menyisipkan hasil section ke tabel `sections`, tetapi pada versi yang diaudit hasil `profile` hanya dikembalikan dalam respons dan **tidak ditulis ke tabel `cvs`**. Jika pengguna meninggalkan halaman tanpa menekan **Simpan**, CV berakhir dengan section hasil impor tetapi profil lama/kosong — impor setengah jalan. Dokumen kedua juga dapat mencampur section baru dengan section lama. Perbaikan: simpan profil hasil ekstraksi ke `cvs` dalam transaksi yang sama; duplikat dokumen tidak menimpa profil yang telah diedit.
 
 ### 20. [Sedang] Section baru disisipkan di tengah daftar setelah ada penghapusan — diperbaiki (13 Des)
 
-`POST /api/sections` ([server.ts:507](./server.ts#L507)) memakai `position = COUNT(section bertipe sama)`. Setelah beberapa section dihapus, count lebih kecil dari position maksimum yang tersisa, sehingga entri baru bentrok posisinya dan muncul di tengah, bukan di akhir. Verifikasi: skill A,B,C,D (pos 0-3) -> hapus B,C -> tambah E -> urutan menjadi `A@0, E@2, D@3` (E menyusup sebelum D). Dampak di UI: tombol naik/turun dan urutan pratinjau membingungkan. Perbaikan: pakai `COALESCE(MAX(position), -1) + 1`.
+`POST /api/sections` ([server.ts](./server.ts)) memakai `position = COUNT(section bertipe sama)`. Setelah beberapa section dihapus, count lebih kecil dari position maksimum yang tersisa, sehingga entri baru dapat muncul di tengah, bukan di akhir. Verifikasi pada versi yang diaudit: skill A,B,C,D (pos 0–3) -> hapus B,C -> tambah E -> urutan menjadi `A@0, E@2, D@3`. Perbaikan: gunakan `COALESCE(MAX(position), -1) + 1`.
 
 ### 21. [Sedang] Request section tanpa `cvId` diam-diam menulis ke CV default — diperbaiki (13 Des)
 
-`POST /api/sections` ([server.ts:494](./server.ts#L494)) memakai `resolveCvId(req.body?.cvId)`; saat `cvId` absen, nilai jatuh ke CV `MIN(id)` dan tetap menulis ke sana. Verifikasi: `POST /api/sections {"type":"skill","title":"NoCV"}` tanpa cvId -> `201` dengan `cv_id:1`. Klien saat ini selalu mengirim cvId, tetapi regresi klien, skrip, atau klien lain dapat mencemari CV pertama tanpa pesan kesalahan. Perbaikan: wajibkan `cvId` pada rute tulis (400 bila absen), jangan default.
+`POST /api/sections` ([server.ts](./server.ts)) memakai `resolveCvId(req.body?.cvId)`; saat `cvId` absen, nilai jatuh ke CV `MIN(id)` dan tetap menulis ke sana. Verifikasi pada versi yang diaudit: request tanpa `cvId` mendapat `201` dan menulis ke CV pertama. Perbaikan: wajibkan `cvId` pada rute tulis (400 bila absen), jangan gunakan nilai default.
 
 ### 22. [Rendah] Endpoint API yang tidak dikenal membalas HTML, bukan JSON — diperbaiki (13 Des)
 
-Rute SPA catch-all ([server.ts:602](./server.ts#L602)) melewatkan `/api/*` ke `next()`, tetapi tidak ada penangan 404 JSON untuk API, sehingga `GET /api/nonexistent` membalas halaman HTML `Cannot GET` (terverifikasi, status 404 + body HTML). `request()` di klien menoleransi ini (pesan generik), tetapi integrasi lain mendapat HTML. Perbaikan: tambahkan 404 JSON untuk `/api/*` sebelum catch-all.
+Rute SPA catch-all ([server.ts](./server.ts)) melewatkan `/api/*` ke `next()`, tetapi pada versi yang diaudit tidak ada penangan 404 JSON untuk API. Akibatnya `GET /api/nonexistent` membalas HTML `Cannot GET` (status 404). Perbaikan: tambahkan 404 JSON untuk `/api/*` sebelum catch-all.
 
 ### 23. [Rendah] Stempel waktu dokumen ditampilkan tanpa konversi zona — diperbaiki (13 Des)
 
-SQLite `CURRENT_TIMESTAMP` menyimpan UTC sebagai string tanpa penanda zona (`"2026-12-13 05:10:00"`). Komponen `Documents` ([App.tsx:604](./client/src/App.tsx#L604)) memanggil `new Date(document.created_at)` yang menafsirkannya sebagai waktu lokal, sehingga tanggal unggahan dapat meleset satu hari tergantung jam. Perbaikan: format dengan penanda `Z` di server atau konversi eksplisit di klien.
+SQLite `CURRENT_TIMESTAMP` menyimpan UTC sebagai string tanpa penanda zona (`"2026-12-13 05:10:00"`). Komponen `Documents` ([App.tsx](./client/src/App.tsx)) memanggil `new Date(document.created_at)` yang menafsirkannya sebagai waktu lokal, sehingga tanggal unggahan dapat meleset satu hari tergantung jam. Perbaikan: format dengan penanda `Z` di server atau konversi eksplisit di klien.
 
 ## Validasi 13 Desember 2026 (saat audit, sebelum perbaikan)
 

@@ -6,11 +6,15 @@ Gunakan pemilih **CV aktif** untuk berpindah antar CV, **CV Baru** untuk membuat
 
 Gunakan **Duplikat CV** untuk membuat salinan dari profil, section, dan catatan dokumen CV aktif. Salinan langsung dibuka agar dapat disesuaikan untuk lowongan lain. **Ubah nama** mengatur label yang terlihat di pemilih CV.
 
+Halaman **Pengaturan** menyediakan backup JSON untuk semua profil, section, serta catatan dokumen dan teks hasil ekstraksi. File asli yang diunggah tidak disertakan. Memulihkan backup mengganti seluruh data CV yang tersimpan saat ini setelah konfirmasi.
+
 Halaman **Analisis lowongan** membandingkan kata kunci dari deskripsi pekerjaan dengan profil dan section CV aktif. Perbandingan berjalan lokal, menampilkan kata kunci yang ditemukan atau belum ditemukan, dan menerima kata kunci tambahan secara manual. Hasilnya adalah pencocokan kata literal, bukan prediksi kelulusan ATS.
+
+Impor dokumen baru langsung menyimpan profil dan section hasil ekstraksi. Periksa hasilnya dan tekan **Simpan perubahan** setelah melakukan koreksi manual. Impor ulang dokumen yang sama tidak menimpa profil yang sudah tersimpan.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 20 atau lebih baru, lalu dari folder proyek jalankan:
+Gunakan Node.js `^20.19.0` atau `>=22.12.0`, lalu dari folder proyek jalankan:
 
 ```sh
 npm install
@@ -41,7 +45,7 @@ Halaman **Template** menyediakan empat gaya siap pakai:
 | Minimal Mono | Satu kolom, tipografi bersih tanpa blok warna |
 | Creative Bold | Blok warna besar, kontras tinggi, sidebar berbingkai |
 
-Warna aksen dan ukuran teks berlaku untuk semua template. Pilihan template, warna aksen, dan ukuran teks disimpan di `localStorage`, sehingga tetap sama setelah halaman dimuat ulang. Setiap template dicetak satu halaman A4.
+Warna aksen dan ukuran teks berlaku untuk semua template. Pilihan template, warna aksen, dan ukuran teks disimpan di `localStorage`, sehingga tetap sama setelah halaman dimuat ulang. Hasil cetak memakai kertas A4; jumlah halaman mengikuti panjang isi CV, jadi CV yang panjang dapat berlanjut ke halaman berikutnya.
 
 ## Ekstraksi AI opsional
 
