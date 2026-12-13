@@ -53,7 +53,6 @@ export default function App() {
   const [docs, setDocs] = useState<Doc[]>([])
   const [sections, setSections] = useState<Section[]>([])
   const [notice, setNotice] = useState('')
-  const [noticeAction, setNoticeAction] = useState<{ label: string; run: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
@@ -445,7 +444,7 @@ export default function App() {
         <button className="secondary" disabled={busy || activeCvId === null} onClick={renameCv}>Ubah nama</button>
         <button className="delete cv-delete" disabled={busy || cvs.length <= 1} onClick={deleteCv}>Hapus CV</button>
       </section>
-      {notice && <p className="notice">{notice}{noticeAction && <button className="secondary notice-action" onClick={() => { noticeAction.run(); setNoticeAction(null) }}>{noticeAction.label}</button>}</p>}
+      {notice && <p className="notice">{notice}</p>}
       {view === 'overview' && <><Uploader busy={busy} upload={upload} aiAvailable={aiAvailable} /><div className="grid"><Documents docs={docs} remove={removeDocument} busy={busy} /><ProfileEditor profile={profile} set={set} save={save} busy={busy} /></div></>}
       {view === 'cv' && <><div className="grid"><Documents docs={docs} remove={removeDocument} busy={busy} /><ProfileEditor profile={profile} set={set} save={save} busy={busy} /></div><Sections cvId={activeCvId} sections={sections} reload={() => activeCvId === null ? Promise.resolve() : load(activeCvId)} notice={setNotice} /></>}
       {view === 'templates' && <TemplatePreview profile={profile} sections={sections} accent={accent} setAccent={setAccent} scale={scale} setScale={setScale} template={template} setTemplate={setTemplate} />}
