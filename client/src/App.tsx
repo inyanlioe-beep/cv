@@ -315,30 +315,11 @@ export default function App() {
     setBusy(true)
     try {
       await request(api + `/documents/${document.id}?cvId=${activeCvId}`, { method: 'DELETE' })
-      // The deleted row is kept in memory so the notice can offer an undo.
       const listResponse = await request(api + '/documents?cvId=' + activeCvId)
       setDocs(await listResponse.json())
-      setNoticeAction({ label: 'Urungkan', run: () => restoreDocument(document) })
-      setNotice(`Dokumen “${document.name}” dihapus.`)
+      setNotice(`Dokumen “${document.name}” dihapus. Unggah ulang file aslinya bila diperlukan kembali.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Dokumen gagal dihapus.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  // Undo is a re-upload: the original file is not stored, so the document reappears without its extracted text.
-  const restoreDocument = async (document: Doc) => {
-    if (activeCvId === null) return
-    setNoticeAction(null)
-    setBusy(true)
-    try {
-      const response = await fetch(api + '/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cvId: activeCvId, name: document.name, size: document.size }) })
-      if (!response.ok) throw Error('Dokumen tidak dapat dikembalikan; unggah ulang file aslinya.')
-      await load(activeCvId)
-      setNotice('Dokumen dikembalikan tanpa teks hasil ekstraksi. Unggah ulang file aslinya bila perlu.')
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Dokumen gagal dikembalikan.')
     } finally {
       setBusy(false)
     }
@@ -599,7 +580,9 @@ function Uploader({ busy, upload, aiAvailable }: { busy: boolean; upload: (file?
 }
 
 function Documents({ docs, remove, busy }: { docs: Doc[]; remove: (document: Doc) => void; busy: boolean }) {
-  return <section className="panel"><h2>Dokumen CV</h2>{docs.length ? <ul>{docs.map((document) => <li key={document.id}><b>CV</b><div><strong>{document.name}</strong><small>{(document.size / 1024 / 1024).toFixed(1)} MB | {new Date(document.created_at).toLocaleDateString('id-ID')}</small></div><em>Tervalidasi</em><button className="delete document-delete" disabled={busy} onClick={() => remove(document)} aria-label={'Hapus ' + document.name}>Hapus</button></li>)}</ul> : <p>Belum ada CV yang tersimpan.</p>}</section>
+  // SQLite CURRENT_TIMESTAMP is UTC without a zone marker; append Z so the browser parses it as UTC.
+  const day = (value: string) => new Date(value.includes('T') || /[Zz]/.test(value) ? value : value.replace(' ', 'T') + 'Z').toLocaleDateString('id-ID')
+  return <section className="panel"><h2>Dokumen CV</h2>{docs.length ? <ul>{docs.map((document) => <li key={document.id}><b>CV</b><div><strong>{document.name}</strong><small>{(document.size / 1024 / 1024).toFixed(1)} MB | {day(document.created_at)}</small></div><em>Tervalidasi</em><button className="delete document-delete" disabled={busy} onClick={() => remove(document)} aria-label={'Hapus ' + document.name}>Hapus</button></li>)}</ul> : <p>Belum ada CV yang tersimpan.</p>}</section>
 }
 
 function Sections({ cvId, sections, reload, notice }: { cvId: number | null; sections: Section[]; reload: () => Promise<void>; notice: (message: string) => void }) {

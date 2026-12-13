@@ -465,8 +465,8 @@ app.get('/api/profile', (req, res) => {
   res.json(db.prepare('SELECT name,headline,location,email,phone,summary,skills FROM cvs WHERE id=?').get(cvId))
 })
 app.put('/api/profile', (req, res) => {
-  const cvId = resolveWriteCvId(req.query.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.query.cvId, res)
+  if (cvId === null) return
   const profile = req.body as Partial<Profile>
   const fields: (keyof Profile)[] = ['name', 'headline', 'location', 'email', 'phone', 'summary', 'skills']
   if (!fields.every((field) => typeof profile[field] === 'string')) {
@@ -501,8 +501,8 @@ app.get('/api/documents', (req, res) => {
   res.json(db.prepare('SELECT id,name,mime_type,size,created_at FROM documents WHERE cv_id=? ORDER BY id DESC').all(cvId))
 })
 app.delete('/api/documents/:id', (req, res) => {
-  const cvId = resolveWriteCvId(req.query.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.query.cvId, res)
+  if (cvId === null) return
   const result = db.prepare('DELETE FROM documents WHERE id=? AND cv_id=?').run(req.params.id, cvId)
   if (!result.changes) return res.status(404).json({ error: 'Dokumen tidak ditemukan.' })
   res.status(204).end()
@@ -514,8 +514,8 @@ app.get('/api/sections', (req, res) => {
 })
 app.post('/api/sections', (req, res) => {
   const section = req.body as Partial<Section>
-  const cvId = resolveWriteCvId(req.body?.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.body?.cvId, res)
+  if (cvId === null) return
   if (!['experience', 'education', 'skill'].includes(section.type ?? '') || typeof section.title !== 'string' || !section.title.trim()) {
     return res.status(400).json({ error: 'Jenis dan judul section wajib diisi.' })
   }
@@ -526,15 +526,15 @@ app.post('/api/sections', (req, res) => {
     AND lower(trim(organization))=lower(trim(?)) AND lower(trim(period))=lower(trim(?))
     AND lower(trim(description))=lower(trim(?))`).get(cvId, section.type, section.title.trim(), organization, period, description)
   if (existing) return res.status(200).json(existing)
-  const { count } = db.prepare('SELECT COUNT(*) AS count FROM sections WHERE cv_id=? AND type=?').get(cvId, section.type) as { count: number }
-  const position = count
+  const { next } = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM sections WHERE cv_id=? AND type=?').get(cvId, section.type) as { next: number }
+  const position = next
   const result = db.prepare('INSERT INTO sections (cv_id,type,title,organization,period,description,position) VALUES (?,?,?,?,?,?,?)')
     .run(cvId, section.type, section.title.trim(), organization, period, description, position)
   res.status(201).json(db.prepare('SELECT * FROM sections WHERE id=?').get(result.lastInsertRowid))
 })
 app.post('/api/sections/reorder', (req, res) => {
-  const cvId = resolveWriteCvId(req.body?.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.body?.cvId, res)
+  if (cvId === null) return
   const type = req.body?.type
   const ids = req.body?.ids
   if (!['experience', 'education', 'skill'].includes(type ?? '') || !Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) {
@@ -552,8 +552,8 @@ app.post('/api/sections/reorder', (req, res) => {
   res.json(db.prepare('SELECT * FROM sections WHERE cv_id=? ORDER BY type, position, id').all(cvId))
 })
 app.put('/api/sections/:id', (req, res) => {
-  const cvId = resolveWriteCvId(req.query.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.query.cvId, res)
+  if (cvId === null) return
   const section = req.body as Partial<Section>
   if (!['experience', 'education', 'skill'].includes(section.type ?? '') || typeof section.title !== 'string' || !section.title.trim()) {
     return res.status(400).json({ error: 'Jenis dan judul section wajib diisi.' })
@@ -573,16 +573,16 @@ app.put('/api/sections/:id', (req, res) => {
   res.json(db.prepare('SELECT * FROM sections WHERE id=? AND cv_id=?').get(id, cvId))
 })
 app.delete('/api/sections/:id', (req, res) => {
-  const cvId = resolveWriteCvId(req.query.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.query.cvId, res)
+  if (cvId === null) return
   const result = db.prepare('DELETE FROM sections WHERE id=? AND cv_id=?').run(req.params.id, cvId)
   if (!result.changes) return res.status(404).json({ error: 'Section tidak ditemukan.' })
   res.status(204).end()
 })
 app.post('/api/documents', upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'File wajib diunggah.' })
-  const cvId = resolveWriteCvId(req.body?.cvId)
-  if (cvId === null) return res.status(404).json({ error: 'CV tidak ditemukan.' })
+  const cvId = requireCvId(req.body?.cvId, res)
+  if (cvId === null) return
   const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg']
   if (!allowedTypes.includes(req.file.mimetype)) {
       return res.status(415).json({ error: 'Gunakan file PDF, DOCX, PNG, atau JPG.' })
@@ -631,6 +631,10 @@ if (existsSync(clientDist)) {
     res.sendFile(join(clientDist, 'index.html'))
   })
 }
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Endpoint tidak ditemukan.' })
+  next()
+})
 app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof multer.MulterError) {
     if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Ukuran file maksimal 10 MB.' })
