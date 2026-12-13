@@ -655,7 +655,7 @@
 
 @page {
   size: A4;
-  margin: 0;
+  margin: 20mm 0 0;
 }
 
 @media print {
@@ -685,9 +685,9 @@
 
   .resume {
     width: 210mm;
-    min-height: 297mm;
+    min-height: 0;
     margin: 0;
-    padding: 40px 46px 24px;
+    padding: 0 46px 24px;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -710,7 +710,14 @@
     -webkit-print-color-adjust: exact;
   }
 
-  .resume-section,
+  .resume-section {
+    break-inside: auto;
+  }
+
+  .resume-section > h2 {
+    break-after: avoid;
+  }
+
   .resume-entry {
     break-inside: avoid;
   }
