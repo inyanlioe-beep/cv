@@ -4,6 +4,7 @@ import './App.css'
 import './Collection.css'
 import './Sections.css'
 import './Template.css'
+import './JobMatch.css'
 
 type Profile = { name: string; headline: string; location: string; email: string; phone: string; summary: string; skills: string }
 type CVItem = { id: number; label: string; name: string; headline: string; updated_at: string; document_count: number }
@@ -18,6 +19,44 @@ const templates: { id: TemplateId; name: string; hint: string }[] = [
 ]
 const api = '/api'
 const empty: Profile = { name: '', headline: '', location: '', email: '', phone: '', summary: '', skills: '' }
+const jobStopWords = new Set(`a an and are as at be been being but by can for from has have in into is it its of on or our the their this to we what will with you your candidate candidates company job looking role responsibilities responsibility required requirements preferred qualifications experience years year work working position successful duties minimum plus degree education related field environment other within via di ke dari dan atau yang untuk dengan pada dalam sebagai adalah akan dapat bisa memiliki mampu serta oleh para anda kami mereka kandidat posisi pekerjaan tanggung jawab persyaratan pengalaman tahun kerja bekerja minimal lulusan pendidikan jurusan terkait bidang kemampuan keahlian keterampilan utama mencari dibutuhkan diutamakan menyediakan melakukan membuat menjaga menggunakan termasuk sesuai seluruh`.split(/\s+/))
+const shortJobKeywords = new Set(['ai', 'ml', 'qa', 'ui', 'ux', 'sql', 'hr', 'pm', 'it', 'kpi', 'erp', 'crm', 'seo', 'api', 'aws', 'gcp', 'etl', 'bi', 'ci', 'cd'])
+
+function normalizeMatchText(value: string) {
+  return value.toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}+#.]+/gu, ' ').replace(/(^|\s)\.+|\.+(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim()
+}
+
+function matchTokens(value: string) {
+  return value.match(/[\p{L}\p{N}]+(?:[.+#/-][\p{L}\p{N}+#/-]+)*[+#]?/gu) ?? []
+}
+
+function extractJobKeywords(description: string) {
+  const counts = new Map<string, { display: string; count: number }>()
+  for (const token of matchTokens(description)) {
+    const normalized = normalizeMatchText(token)
+    const acronym = /^[A-Z0-9]{2,}$/.test(token)
+    if (!normalized || (jobStopWords.has(normalized) && !(acronym && shortJobKeywords.has(normalized)))) continue
+    const technical = /[.+#/-]/.test(token) || /[+#]$/.test(token)
+    if (normalized.length < 5 && !acronym && !technical && !shortJobKeywords.has(normalized)) continue
+    const current = counts.get(normalized)
+    counts.set(normalized, { display: current?.display ?? token, count: (current?.count ?? 0) + 1 })
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'id'))
+    .slice(0, 30)
+    .map(([, value]) => value.display)
+}
+
+function parseAdditionalKeywords(value: string) {
+  return value.split(/[,;\n]/).map((keyword) => keyword.trim()).filter(Boolean)
+}
+
+function keywordMatches(text: string, keyword: string) {
+  const normalizedText = normalizeMatchText(text)
+  const normalizedKeyword = normalizeMatchText(keyword)
+  return Boolean(normalizedKeyword) && (` ${normalizedText} `).includes(` ${normalizedKeyword} `)
+}
 type Draft = { profile: Profile; dirty: boolean }
 
 // Shared request helper: surfaces the server's Indonesian error message instead of a generic failure.
@@ -56,6 +95,8 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
+  const [jobDescription, setJobDescription] = useState('')
+  const [additionalKeywords, setAdditionalKeywords] = useState('')
   const [accent, setAccent] = useState(() => window.localStorage.getItem('cv-atelier.accent') || '#2563eb')
   const [scale, setScale] = useState(() => {
     const stored = Number(window.localStorage.getItem('cv-atelier.scale'))
@@ -419,8 +460,8 @@ export default function App() {
     setDirty(true)
     setProfile((current) => ({ ...current, [key]: value }))
   }
-  const nav = [['overview', 'Overview'], ['cv', 'CV saya'], ['templates', 'Template'], ['settings', 'Pengaturan']]
-  const title = view === 'overview' ? 'Kendalikan cerita kariermu.' : view === 'cv' ? 'CV saya' : view === 'templates' ? 'Editor template' : 'Pengaturan'
+  const nav = [['overview', 'Overview'], ['cv', 'CV saya'], ['match', 'Analisis lowongan'], ['templates', 'Template'], ['settings', 'Pengaturan']]
+  const title = view === 'overview' ? 'Kendalikan cerita kariermu.' : view === 'cv' ? 'CV saya' : view === 'match' ? 'Analisis lowongan' : view === 'templates' ? 'Editor template' : 'Pengaturan'
 
   return <div className="app">
     <aside>
@@ -447,6 +488,7 @@ export default function App() {
       {notice && <p className="notice">{notice}</p>}
       {view === 'overview' && <><Uploader busy={busy} upload={upload} aiAvailable={aiAvailable} /><div className="grid"><Documents docs={docs} remove={removeDocument} busy={busy} /><ProfileEditor profile={profile} set={set} save={save} busy={busy} /></div></>}
       {view === 'cv' && <><div className="grid"><Documents docs={docs} remove={removeDocument} busy={busy} /><ProfileEditor profile={profile} set={set} save={save} busy={busy} /></div><Sections cvId={activeCvId} sections={sections} reload={() => activeCvId === null ? Promise.resolve() : load(activeCvId)} notice={setNotice} /></>}
+      {view === 'match' && <JobMatcher profile={profile} sections={sections} cvLabel={cvs.find((item) => item.id === activeCvId)?.label ?? 'CV aktif'} description={jobDescription} setDescription={setJobDescription} additionalKeywords={additionalKeywords} setAdditionalKeywords={setAdditionalKeywords} />}
       {view === 'templates' && <TemplatePreview profile={profile} sections={sections} accent={accent} setAccent={setAccent} scale={scale} setScale={setScale} template={template} setTemplate={setTemplate} />}
       {view === 'settings' && <section className="panel"><h2>Pengaturan</h2><p>Setiap CV, profil, dokumen, dan section dikelola secara terpisah.</p><div className="settings-actions"><button className="secondary" disabled={busy} onClick={backup}>Unduh backup (JSON)</button><label className="restore-label">Pulihkan backup<input type="file" accept=".json,application/json" disabled={busy} onChange={(event: ChangeEvent<HTMLInputElement>) => { restore(event.target.files?.[0]); event.target.value = '' }} /></label></div></section>}
     </main>
@@ -566,6 +608,66 @@ function CreativeTemplate({ profile, accent, scale, contacts, avatar, summary, s
     </div>
     <div className="resume-footer"><span>{profile.name || 'Nama Anda'}</span><span>CV ATELIER</span></div>
   </article>
+}
+
+function JobMatcher({ profile, sections, cvLabel, description, setDescription, additionalKeywords, setAdditionalKeywords }: {
+  profile: Profile
+  sections: Section[]
+  cvLabel: string
+  description: string
+  setDescription: (value: string) => void
+  additionalKeywords: string
+  setAdditionalKeywords: (value: string) => void
+}) {
+  const cvText = [
+    profile.name, profile.headline, profile.location, profile.summary, profile.skills,
+    ...sections.flatMap((item) => [item.title, item.organization, item.period, item.description]),
+  ].join(' ')
+  const keywordMap = new Map<string, string>()
+  for (const keyword of [...extractJobKeywords(description), ...parseAdditionalKeywords(additionalKeywords)]) {
+    const key = normalizeMatchText(keyword)
+    if (key && !keywordMap.has(key)) keywordMap.set(key, keyword)
+  }
+  const keywords = [...keywordMap.values()].map((keyword) => ({ keyword, matched: keywordMatches(cvText, keyword) }))
+  const matched = keywords.filter((item) => item.matched)
+  const missing = keywords.filter((item) => !item.matched)
+  const percentage = keywords.length ? Math.round(matched.length / keywords.length * 100) : 0
+  const hasInput = Boolean(description.trim() || additionalKeywords.trim())
+
+  return <section className="job-match-workspace">
+    <section className="panel job-match-panel">
+      <div className="job-match-heading">
+        <div><h2>Bandingkan CV dengan lowongan</h2><p>CV aktif: <strong>{cvLabel}</strong></p></div>
+        <button className="secondary" disabled={!hasInput} onClick={() => { setDescription(''); setAdditionalKeywords('') }}>Hapus input</button>
+      </div>
+      <label className="job-description-field">Deskripsi lowongan
+        <textarea maxLength={30000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Tempel deskripsi pekerjaan di sini..." />
+      </label>
+      <label className="job-keywords-field">Kata kunci tambahan (opsional)
+        <textarea maxLength={3000} value={additionalKeywords} onChange={(event) => setAdditionalKeywords(event.target.value)} placeholder="Contoh: SQL, analisis data, manajemen proyek" />
+        <small>Pisahkan kata atau frasa dengan koma, titik koma, atau baris baru.</small>
+      </label>
+      <p className="job-match-note">Pencocokan berjalan lokal dan mencari kata atau frasa yang tampil di profil serta section CV. Hasil ini tidak memprediksi keputusan ATS atau perekrut.</p>
+    </section>
+
+    {!hasInput ? <section className="panel job-match-empty"><strong>Tempel deskripsi lowongan untuk memulai.</strong><p>Anda juga bisa memasukkan kata kunci secara langsung.</p></section>
+      : keywords.length === 0 ? <section className="panel job-match-empty"><strong>Belum ada kata kunci yang bisa dibandingkan.</strong><p>Tambahkan beberapa kata kunci secara manual pada kolom di atas.</p></section>
+        : <>
+          <section className="panel job-match-summary" aria-live="polite">
+            <div><strong>Kecocokan kata kunci</strong><span>{matched.length} dari {keywords.length} ditemukan di CV</span></div>
+            <progress value={matched.length} max={keywords.length} aria-label={`${percentage}% kata kunci ditemukan di CV`} />
+            <small>{percentage}% cakupan kata kunci literal</small>
+          </section>
+          <div className="job-match-results">
+            <section className="panel"><h3>Ada di CV <span>{matched.length}</span></h3>
+              {matched.length ? <ul className="job-keyword-list">{matched.map((item) => <li className="matched" key={normalizeMatchText(item.keyword)}>{item.keyword}</li>)}</ul> : <p>Belum ada kata kunci yang cocok secara literal.</p>}
+            </section>
+            <section className="panel"><h3>Belum ditemukan <span>{missing.length}</span></h3>
+              {missing.length ? <><ul className="job-keyword-list">{missing.map((item) => <li className="missing" key={normalizeMatchText(item.keyword)}>{item.keyword}</li>)}</ul><p className="job-match-reminder">Tambahkan hanya jika benar-benar sesuai dengan pengalaman Anda.</p></> : <p>Semua kata kunci yang diperiksa sudah terlihat di CV.</p>}
+            </section>
+          </div>
+        </>}
+  </section>
 }
 
 function Uploader({ busy, upload, aiAvailable }: { busy: boolean; upload: (file?: File) => void; aiAvailable: boolean }) {

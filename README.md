@@ -6,6 +6,8 @@ Gunakan pemilih **CV aktif** untuk berpindah antar CV, **CV Baru** untuk membuat
 
 Gunakan **Duplikat CV** untuk membuat salinan dari profil, section, dan catatan dokumen CV aktif. Salinan langsung dibuka agar dapat disesuaikan untuk lowongan lain. **Ubah nama** mengatur label yang terlihat di pemilih CV.
 
+Halaman **Analisis lowongan** membandingkan kata kunci dari deskripsi pekerjaan dengan profil dan section CV aktif. Perbandingan berjalan lokal, menampilkan kata kunci yang ditemukan atau belum ditemukan, dan menerima kata kunci tambahan secara manual. Hasilnya adalah pencocokan kata literal, bukan prediksi kelulusan ATS.
+
 ## Menjalankan aplikasi
 
 Gunakan Node.js 20 atau lebih baru, lalu dari folder proyek jalankan:
